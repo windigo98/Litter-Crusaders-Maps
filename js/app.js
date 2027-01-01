@@ -1119,6 +1119,7 @@
     export: 'Backups include where you\'ve been, so a grown-up needs to say OK.',
     import: 'Importing swaps out everything on this phone, so a grown-up needs to say OK.',
     'Open WingsCrew website': 'This opens the WingsCrew website outside the app, so a grown-up needs to say OK.',
+    'Open WingsCrew shop': 'This opens a WingsCrew shop page outside the app, so a grown-up needs to say OK.',
     reset: 'Resetting wipes everyone\'s catches and badges, so a grown-up needs to say OK.'
   };
   // Every outside WingsCrew link/button goes through the grown-up check first.
@@ -1527,6 +1528,44 @@
     if (first) flushBadges(un);
   });
 
+  // ---------- Shop WingsCrew strip ----------
+  const SHOP_STRIP_KEY = 'litterMap.shopStripDismissedUntil';
+  const SHOP_STRIP_MS = 30 * 24 * 60 * 60 * 1000;
+  function shopStripDismissed() {
+    try {
+      const until = parseInt(localStorage.getItem(SHOP_STRIP_KEY) || '0', 10);
+      return until > Date.now();
+    } catch (e) { return false; }
+  }
+  function hideShopStrip() {
+    const strip = $('#shopStrip');
+    if (strip) strip.classList.add('hidden');
+    if (map) setTimeout(function () { map.invalidateSize(); }, 30);
+  }
+  function initShopStrip() {
+    const strip = $('#shopStrip');
+    if (!strip) return;
+    if (shopStripDismissed()) { strip.classList.add('hidden'); return; }
+    strip.classList.remove('hidden');
+    const closeBtn = $('#shopStripClose');
+    if (closeBtn) closeBtn.addEventListener('click', function () {
+      try { localStorage.setItem(SHOP_STRIP_KEY, String(Date.now() + SHOP_STRIP_MS)); } catch (e) {}
+      hideShopStrip();
+    });
+    $$('#shopStrip a').forEach(function (a) {
+      a.addEventListener('click', function (e) {
+        e.preventDefault();
+        const href = a.href;
+        requestGrownUpApproval('Open WingsCrew shop').then(function (ok) {
+          if (!ok) return;
+          closeModal();
+          window.open(href, '_blank', 'noopener');
+        });
+      });
+    });
+    if (map) setTimeout(function () { map.invalidateSize(); }, 30);
+  }
+
   // ---------- boot ----------
   function renderAll() {
     renderHeader(); renderPins();
@@ -1549,6 +1588,7 @@
 
   if (!state.settings.onboarded) showOnboarding(false);
   else initMap();
+  initShopStrip();
   renderAll();
 
   if ('serviceWorker' in navigator && location.protocol !== 'file:') {
